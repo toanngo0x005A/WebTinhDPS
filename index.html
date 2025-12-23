@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Tính DPS</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;700&display=swap">
+    <!--Đây là một liên kết đến Google Fonts để bạn có thể sử dụng font chữ Oswald trong trang web của mình
+    Và ta đã áp dụng nó cho toàn bộ ký tự trong web này qua file "genshinNguyenTo.css"-->
+
+    <style>
+        body {
+            font-family: 'Oswald', sans-serif;
+            padding: 20px;
+            background: #f7f7f7;
+        }
+        .canvas-wrap {
+            background: #fff;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        canvas {
+            display: block;
+            max-width: 100%;
+            height: auto;
+        }
+        .note {
+            color: #555;
+            margin-top: 8px;
+            font-size: 14px;
+        }
+        #percentValue {
+            font-weight: bold;
+            margin-left: 8px;
+        }
+        .avatar {
+            width: 150px;       /* cố định chiều rộng */
+            height: 150px;      /* cố định chiều cao để vuông */
+            object-fit: cover;  /* cắt ảnh cho vừa khung vuông */
+            margin: 10px 0;
+            display: block;
+        }
+
+        .characteristic {
+            width: 100%;        /* chiếm tối đa chiều ngang khu vực */
+            height: auto;       /* tự động theo tỉ lệ ảnh */
+            margin: 10px 0;
+            display: block;
+        }
+        .display-result {
+            font-size: 24px;       /* chữ to hơn */
+            font-weight: 700;      /* chữ đậm */
+            text-align: center;    /* canh giữa */
+            border: 1px solid #ddd;/* viền nhẹ */
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); /* bóng nhẹ */
+        }
+
+        /* Có thể thêm hover đẹp mắt */
+        .display-result:hover {
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+            transform: translateY(-2px);
+            transition: 0.2s;
+        }
+    </style>
+</head>
+<body>
+<div class="container-fluid">
+    <div class="row">
+        <!-- Bên trái -->
+        <div class="col-md-6">
+            <h3>Tải lên ảnh và kéo % máu đã mất</h3>
+            <div class="mb-3">
+                <label for="divideInput" class="form-label">Hệ số chia ảnh (mặc định 4.65):</label>
+                <input type="number" step="0.01" id="divideInput" class="form-control" value="4.65" min="0.1">
+            </div>
+            <div class="mb-3">
+                <input type="file" id="fileInput" accept="image/*" class="form-control">
+            </div>
+            <div class="mb-3">
+                <label for="slider" class="form-label">Chọn vị trí (%):</label>
+                <input type="range" id="slider" min="0" max="100" value="50" class="form-range">
+                <span id="percentValue">50%</span>
+            </div>
+            <div class="canvas-wrap">
+                <canvas id="canvas"></canvas>
+                <div class="note">Vui lòng tải lên ảnh thanh máu boss càng nét càng tốt</div>
+            </div>
+        </div>
+
+        <!-- Bên phải -->
+        <div class="col-md-6">
+            <h3>Nhập giá trị và nhận kết quả</h3>
+            <div class="mb-3">
+                <label for="optionSelect" class="form-label">Chọn Option:</label>
+                <select id="optionSelect" class="form-select">
+                    <option value="A">Trợ giúp của Tupayo</option>
+                    <option value="B">Chi viện của Potato</option>
+                    <option value="C">Bất tử</option>
+                    <option value="D">Ổ khóa đồng</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label for="lvInput" class="form-label">Level (LV):</label>
+                <input type="number" id="lvInput" class="form-control" min="1" max="110" value="103">
+            </div>
+            <div class="mb-3">
+                <label for="rotationInput" class="form-label">Thời gian Rotation (giây):</label>
+                <input type="number" id="rotationInput" class="form-control" min="1" value="20">
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <h5>Tổng dame:</h5>
+                    <p id="result" class="display-result text-danger bg-light p-2 rounded">???</p>
+                </div>
+
+                <div class="col-md-6">
+                    <h5>DPS:</h5>
+                    <p id="dpsResult" class="display-result text-success bg-light p-2 rounded">???</p>
+                </div>
+            </div>
+            <div id="optionInfo" class="mb-3 text-center">
+                <div class="row justify-content-center text-center">
+
+                    <!-- Avatar bên trái -->
+                    <div class="col-6">
+                        <img id="avatarImg" class="avatar" src="" alt="Avatar">
+                    </div>
+
+                    <!-- Nhóm Tên + LV + HP bên phải -->
+                    <div class="col-6" id="statsBox" style="text-align:left;">
+                        <p id="optionName" class="fw-bold fs-3 mb-4"></p>
+
+                        <div id="lvDisplay" style="font-weight:900; color:#000; font-size:20px;"></div>
+                        <div id="hpDisplay" style="font-weight:900; color:#c40000; font-size:20px;"></div>
+                    </div>
+
+                </div>
+
+                <!-- Characteristic -->
+                <img id="charImg" class="characteristic mt-3" src="" alt="Characteristic">
+            </div>
+
+            <!-- Khung chú thích full chiều ngang với nhãn -->
+            <div class="mb-3">
+                <fieldset class="p-3 border rounded" style="box-shadow: 0 2px 6px rgba(0,0,0,0.1);">
+                    <legend class="fw-bold px-2" style="font-size:22px;">Chú thích</legend>
+                    <p id="noteBox" style="font-size:18px; margin:0;">
+                        - Với ảnh tải lên tỷ lệ 1920 x 1080, hệ số chia 4.65 sẽ cắt ra phần rộng đúng bằng thanh HP của boss trong game.<br/>
+                        - Bạn có thể điều chỉnh hệ số chia để phù hợp với ảnh của mình.<br/>
+                        - Thường thì level boss sẽ là 93( với thế giới 5) hoặc 103 (với thế giới 6).<br/>
+                    </p>
+                </fieldset>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+// ============================
+// 1) HÀM TIỆN ÍCH
+// ============================
+
+// Format số theo kiểu Việt Nam (vd: 5,312,541)
+const formatNumber = num => Math.round(num).toLocaleString("vi-VN");
+
+// Lấy nhanh phần tử DOM
+const $ = id => document.getElementById(id);
+
+
+// ============================
+// 2) BIẾN DOM
+// ============================
+
+const fileInput      = $("fileInput");
+const canvas         = $("canvas");
+const ctx            = canvas.getContext("2d");
+const slider         = $("slider");
+const percentValue   = $("percentValue");
+const lvInput        = $("lvInput");
+const rotationInput  = $("rotationInput");
+const result         = $("result");
+const dpsResult      = $("dpsResult");
+const optionSelect   = $("optionSelect");
+const avatarImg      = $("avatarImg");
+const charImg        = $("charImg");
+const optionName     = $("optionName");
+const lvDisplay      = $("lvDisplay");
+const hpDisplay      = $("hpDisplay");
+const divideInput    = $("divideInput");
+
+
+// ============================
+// 3) CẤU HÌNH ẢNH + CROP
+// ============================
+
+let img = null;          // ảnh đang hiển thị
+let cropW = 0, cropH = 0;
+let cropX = 0, cropY = 0;
+const rulerHeight = 40;
+
+let divideValue = parseFloat(divideInput.value) || 4.65;
+
+
+// ============================
+// 4) BẢNG DỮ LIỆU CHO 2 OPTION
+// ============================
+// Bạn có thể thêm option mới dễ dàng bằng cách thêm object mới.
+
+const optionData = {
+    A: {
+        name: "Trợ giúp của Tupayo",
+        hpTable: { 93: 3629023, 103: 5313541 },
+        avatar: "imgs/avatar/UI_MonsterIcon_Wayob_Flamingo.png",
+        characteristic: "imgs/characteristic/UI_MonsterIcon_Wayob_Flamingo.png"
+    },
+    B: {
+        name: "Chi viện của Potato",
+        hpTable: { 93: 6325820, 103: 9262136 },
+        avatar: "imgs/avatar/UI_MonsterIcon_Wayob_Shamansaurus.png",
+        characteristic: "imgs/characteristic/UI_MonsterIcon_Wayob_Shamansaurus.png"
+    },
+    C: {
+        name: "Bất tử",
+        hpTable: { 93: 3579082, 103: 5240419 },
+        avatar: "imgs/avatar/UI_AnimalIcon_Capybara_02.png",
+        characteristic: "imgs/characteristic/UI_AnimalIcon_Capybara_02.png"
+    },
+    D: {
+        name: "Ổ khóa đồng",
+        hpTable: { 93: 1997627, 103: 2924885 },
+        avatar: "imgs/avatar/rd.png",
+        characteristic: "imgs/characteristic/rd.png"
+    }
+};
+
+
+// ============================
+// 5) HÀM TÍNH LẠI KHUNG CROP
+// ============================
+// Tách riêng để dễ tái sử dụng khi đổi ảnh hoặc đổi hệ số chia.
+
+function recalcCrop() {
+    const iw = img.naturalWidth;
+    const ih = img.naturalHeight;
+
+    cropW = Math.floor(iw / divideValue);
+    cropH = ih;
+    cropX = Math.floor((iw - cropW) / 2);
+    cropY = 0;
+
+    canvas.width  = cropW;
+    canvas.height = cropH + rulerHeight;
+}
+
+
+// ============================
+// 6) HÀM VẼ CANVAS (THANH ĐO %)
+// ============================
+// Vẽ thước đo + ảnh đã crop + vạch marker theo slider.
+
+function drawCanvas(percent = null) {
+    if (!img) return;
+
+    // Vẽ nền của thước
+    ctx.fillStyle = "#f0f0f0";
+    ctx.fillRect(0, 0, cropW, rulerHeight);
+
+    // Đường kẻ chân thước
+    ctx.strokeStyle = "#000";
+    ctx.beginPath();
+    ctx.moveTo(0, rulerHeight);
+    ctx.lineTo(cropW, rulerHeight);
+    ctx.stroke();
+
+    // Chia vạch 10%
+    ctx.fillStyle = "#000";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.font = "12px sans-serif";
+
+    for (let p = 0; p <= 100; p += 10) {
+        const x = (1 - p / 100) * cropW;
+        ctx.beginPath();
+        ctx.moveTo(x, rulerHeight);
+        ctx.lineTo(x, rulerHeight - 10);
+        ctx.stroke();
+        ctx.fillText(`${p}%`, x, 2);
+    }
+
+    // Vẽ ảnh đã crop
+    ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, rulerHeight, cropW, cropH);
+
+    // Vẽ vạch theo slider
+    if (percent !== null) {
+        const markerX = (1 - percent / 100) * cropW;
+        ctx.strokeStyle = "lightgreen";
+        ctx.beginPath();
+        ctx.moveTo(markerX, 0);
+        ctx.lineTo(markerX, canvas.height);
+        ctx.stroke();
+    }
+}
+
+
+// ============================
+// 7) HÀM TÍNH DPS
+// ============================
+// Tính tổng damage = HP * % mất
+// DPS = tổng damage / rotation
+
+function calcResult() {
+    const lv       = parseInt(lvInput.value);
+    const key      = optionSelect.value;
+    const option   = optionData[key];
+    const hp       = option.hpTable[lv];
+    const percent  = parseInt(slider.value);
+    const rotation = parseFloat(rotationInput.value);
+
+    // Nếu LV không có trong bảng → báo lỗi ngay tại statsBox
+    if (!hp) {
+        result.textContent = "???";
+        dpsResult.textContent = "???";
+
+        lvDisplay.textContent = "LV: " + lv;
+        hpDisplay.textContent = "⚠ LV nhập chưa có trong bảng dữ liệu";
+
+        hpDisplay.style.color = "#ff0000"; // đỏ cảnh báo
+        return;
+    }
+
+    // Nếu LV hợp lệ → reset màu + tính toán bình thường
+    hpDisplay.style.color = "#c40000";
+
+    const dmg = Math.round(hp * percent / 100);
+
+    result.textContent = formatNumber(dmg);
+    lvDisplay.textContent = "LV: " + lv;
+    hpDisplay.textContent = "HP: " + formatNumber(hp);
+
+    if (rotation > 0) {
+        dpsResult.textContent = formatNumber(Math.round(dmg / rotation));
+    } else {
+        dpsResult.textContent = "DPS không hợp lệ";
+    }
+}
+
+
+
+// ============================
+// 8) CẬP NHẬT GIAO DIỆN KHI ĐỔI OPTION
+// ============================
+
+function updateOptionUI() {
+    const key = optionSelect.value;
+    const op  = optionData[key];
+
+    optionName.textContent = op.name;
+    avatarImg.src          = op.avatar;
+    charImg.src            = op.characteristic;
+
+    calcResult();
+}
+
+
+// ============================
+// 9) LOAD ẢNH (FILE HOẶC ẢNH MẶC ĐỊNH)
+// ============================
+
+function loadImage(url) {
+    img = new Image();
+    img.onload = () => {
+        recalcCrop();
+        drawCanvas(parseInt(slider.value));
+    };
+    img.src = url;
+}
+
+
+// ============================
+// 10) EVENT LISTENERS
+// ============================
+
+// Khi upload ảnh
+fileInput.addEventListener("change", e => {
+    const file = e.target.files?.[0];
+    if (file) loadImage(URL.createObjectURL(file));
+});
+
+// Slider thay đổi
+slider.addEventListener("input", () => {
+    percentValue.textContent = slider.value + "%";
+    drawCanvas(parseInt(slider.value));
+    calcResult();
+});
+
+// Level & rotation
+lvInput.addEventListener("input", calcResult);
+rotationInput.addEventListener("input", calcResult);
+
+// Đổi hệ số chia ảnh
+divideInput.addEventListener("input", () => {
+    divideValue = parseFloat(divideInput.value) || 4.65;
+    if (img) {
+        recalcCrop();
+        drawCanvas(parseInt(slider.value));
+    }
+});
+
+// Đổi Option
+optionSelect.addEventListener("change", updateOptionUI);
+
+
+// ============================
+// 11) KHỞI TẠO KHI TRANG LOAD
+// ============================
+
+window.addEventListener("DOMContentLoaded", () => {
+    updateOptionUI();
+    loadImage("imgs/default/varesaTupayo.png"); // ảnh mặc định
+});
+</script>
+
+</body>
+</html>
